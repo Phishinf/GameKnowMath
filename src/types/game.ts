@@ -1,0 +1,134 @@
+export type RealmId = 'parabola' | 'trig' | 'intercept';
+
+export type GameScreen = 'TITLE' | 'MAP' | 'PLAYING' | 'COMPLETE';
+
+export interface SolutionStep {
+  label: string;
+  latex: string;
+  note?: string;
+}
+
+export interface ParabolaObstacle {
+  x: number; // left edge
+  width: number;
+  height: number; // top edge (from y=0)
+  label?: string;
+}
+
+export interface ParabolaMission {
+  id: string;
+  realm: 'parabola';
+  index: number;
+  title: string;
+  difficulty: 'Foundations' | 'Intermediate' | 'Mastery';
+  brief: string;
+  cannonX: number;
+  cannonY: number;
+  targetX: number;
+  targetY: number;
+  targetRadius: number;
+  obstacles: ParabolaObstacle[];
+  /** Vertex form bounds for user tuning: y = a(x - h)^2 + k */
+  initialA: number;
+  initialH: number;
+  initialK: number;
+  lockA?: boolean;
+  lockH?: boolean;
+  lockK?: boolean;
+  /** Optional guided mode where full arc preview is off (harder challenge) */
+  partialPreview?: boolean;
+  hintLatex: string;
+  hintText: string;
+  targetEquationLatex: string;
+  solutionSteps: SolutionStep[];
+  xpReward: number;
+}
+
+export type TrigMode = 'find_angle' | 'find_height' | 'find_hypotenuse' | 'find_base';
+
+export interface TrigMission {
+  id: string;
+  realm: 'trig';
+  index: number;
+  title: string;
+  difficulty: 'Foundations' | 'Intermediate' | 'Mastery';
+  brief: string;
+  mode: TrigMode;
+  base: number; // horizontal distance in meters
+  height: number; // vertical height in meters
+  angleDeg: number; // angle of elevation at origin
+  hypotenuse: number; // straight-line sight distance
+  /** Which quantity is unknown & controlled by the player */
+  initialValue: number;
+  minValue: number;
+  maxValue: number;
+  step: number;
+  tolerance: number;
+  unit: string;
+  /** Angle of depression visual scenario */
+  scenario: 'lighthouse' | 'cliff' | 'satellite' | 'canyon';
+  hintLatex: string;
+  hintText: string;
+  solutionSteps: SolutionStep[];
+  xpReward: number;
+}
+
+export type InterceptMode = 'calibrate_line' | 'solve_intersection';
+
+export interface InterceptMission {
+  id: string;
+  realm: 'intercept';
+  index: number;
+  title: string;
+  difficulty: 'Foundations' | 'Intermediate' | 'Mastery';
+  brief: string;
+  mode: InterceptMode;
+  /** Fixed line L1: y = m1 * x + b1 */
+  m1: number;
+  b1: number;
+  l1LabelLatex: string;
+  /** Target line L2: y = m2 * x + b2 */
+  m2: number;
+  b2: number;
+  l2LabelLatex: string;
+  /** Intersection point (target) */
+  ix: number;
+  iy: number;
+  /** Initial slider values for calibrate_line mode */
+  initialM2?: number;
+  initialB2?: number;
+  /** Optional obstacle point the player's line should avoid */
+  hazard?: { x: number; y: number; r: number };
+  hintLatex: string;
+  hintText: string;
+  solutionSteps: SolutionStep[];
+  xpReward: number;
+}
+
+export type Mission = ParabolaMission | TrigMission | InterceptMission;
+
+export interface MissionProgress {
+  stars: number; // 1 to 3
+  bestAttempts: number;
+  completedAt: number;
+}
+
+export interface PlayerSave {
+  xp: number;
+  streak: number;
+  bestStreak: number;
+  totalSolved: number;
+  muted: boolean;
+  missions: Record<string, MissionProgress>;
+}
+
+export interface RealmMeta {
+  id: RealmId;
+  title: string;
+  subtitle: string;
+  topic: string;
+  formulaLatex: string;
+  image: string;
+  accentHex: string;
+  description: string;
+}

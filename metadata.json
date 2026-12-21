@@ -1,0 +1,6 @@
+{
+  "name": "Vectoria",
+  "description": "An interactive Grade 10 math adventure featuring parabola cannons, trigonometric beacons, and linear intercept grids with live coordinate graphing and step-by-step KaTeX solutions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
