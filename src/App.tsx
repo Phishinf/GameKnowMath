@@ -1,14 +1,20 @@
 import { useCallback, useState } from 'react';
 import { ArrowRight, Star } from 'lucide-react';
 import { HERO_IMAGE, MISSIONS, REALMS, generateEndlessMission, getMissionsByRealm } from './math/engine';
+import { isQuadraticMission } from './types/game';
 import type { Mission, PlayerSave, RealmId } from './types/game';
 import { loadSave, persistSave, resetSave } from './utils/storage';
 import { playClick } from './utils/audio';
 import { MapView } from './components/MapView';
 import { MissionView } from './components/MissionView';
+import { QuadraticView } from './components/QuadraticView';
 import { MathText } from './components/MathText';
+import { NumberHub } from './components/NumberHub';
+import { NumberGame } from './components/NumberGame';
+import { LEVELS, NUMBER_TOPICS, levelKey } from './math/numbers';
+import type { Level, NumberTopicId } from './math/numbers';
 
-type ActiveRoute = 'HOME' | 'MAP' | 'PLAY';
+type ActiveRoute = 'HOME' | 'MAP' | 'PLAY' | 'NUMBERS' | 'NUMBER_PLAY';
 
 export default function App() {
   const [save, setSave] = useState<PlayerSave>(() => loadSave());
@@ -17,6 +23,7 @@ export default function App() {
   const [activeMission, setActiveMission] = useState<Mission | null>(null);
   const [isEndless, setIsEndless] = useState(false);
   const [endlessCounter, setEndlessCounter] = useState(1);
+  const [numberRound, setNumberRound] = useState<{ topic: NumberTopicId; level: Level } | null>(null);
 
   const updateSave = useCallback((updater: (prev: PlayerSave) => PlayerSave) => {
     setSave((prev) => {
@@ -98,6 +105,49 @@ export default function App() {
     }
   }, [activeMission, handleStartEndless, handleStartMission, isEndless]);
 
+  const openNumbers = useCallback(() => {
+    playClick(save.muted);
+    setRoute('NUMBERS');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [save.muted]);
+
+  const handleStartNumberLevel = useCallback(
+    (topic: NumberTopicId, level: Level) => {
+      playClick(save.muted);
+      setNumberRound({ topic, level });
+      setRoute('NUMBER_PLAY');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [save.muted]
+  );
+
+  const handleNumberSolved = useCallback(
+    (clean: boolean) => {
+      updateSave((prev) => {
+        const streak = clean ? prev.streak + 1 : 0;
+        return {
+          ...prev,
+          xp: prev.xp + (clean ? 20 : 10),
+          streak,
+          bestStreak: Math.max(prev.bestStreak, streak),
+          totalSolved: prev.totalSolved + 1,
+        };
+      });
+    },
+    [updateSave]
+  );
+
+  const handleNumberRoundDone = useCallback(
+    (topic: NumberTopicId, level: Level, stars: number) => {
+      const key = levelKey(topic, level);
+      updateSave((prev) => ({
+        ...prev,
+        numbers: { ...prev.numbers, [key]: Math.max(prev.numbers[key] ?? 0, stars) },
+      }));
+    },
+    [updateSave]
+  );
+
   const handleResetProgress = useCallback(() => {
     setSave(resetSave());
   }, []);
@@ -111,6 +161,9 @@ export default function App() {
 
   const totalCleared = Object.keys(save.missions).length;
   const totalStars = Object.values(save.missions).reduce((acc, m) => acc + m.stars, 0);
+
+  const numberStars = Object.values(save.numbers).reduce((acc, stars) => acc + stars, 0);
+  const maxNumberStars = NUMBER_TOPICS.length * LEVELS.length * 3;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#0F172A]">
@@ -140,6 +193,14 @@ export default function App() {
               }`}
             >
               Overview
+            </button>
+            <button
+              onClick={openNumbers}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                route === 'NUMBERS' || route === 'NUMBER_PLAY' ? 'text-slate-900 underline underline-offset-8 decoration-2 decoration-violet-600' : ''
+              }`}
+            >
+              Numbers
             </button>
             <button
               onClick={() => {
@@ -208,18 +269,24 @@ export default function App() {
                     Bend curves, lock angles, and solve the grid.
                   </h1>
                   <p className="mt-5 text-base leading-relaxed text-slate-600 max-w-md">
-                    Turn Grade 10 algebra and trigonometry into hands-on spatial missions. Manipulate live equations directly on the graph, launch trajectories, and inspect step-by-step KaTeX derivations.
+                    Build your number skills with seven quick games, then take them into graph missions on quadratics, trigonometry and linear systems.
                   </p>
                   <div className="mt-8 flex flex-wrap items-center gap-4">
+                    <button
+                      onClick={openNumbers}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span>{numberStars > 0 ? 'Continue Numbers' : 'Start with Numbers'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => {
                         const firstUnsolved = MISSIONS.find((m) => !save.missions[m.id]) ?? MISSIONS[0];
                         handleStartMission(firstUnsolved, false);
                       }}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                      className="px-5 py-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      <span>{totalCleared > 0 ? 'Continue Adventure' : 'Launch Mission 1'}</span>
-                      <ArrowRight className="w-4 h-4" />
+                      {totalCleared > 0 ? 'Continue Missions' : 'Launch Mission 1'}
                     </button>
                     <button
                       onClick={() => {
@@ -229,7 +296,7 @@ export default function App() {
                       }}
                       className="px-5 py-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      Browse 15 Missions
+                      Browse {MISSIONS.length} Missions
                     </button>
                   </div>
                 </div>
@@ -255,12 +322,12 @@ export default function App() {
                   <div className="text-xs text-slate-500 mt-0.5">Quadratics, trig, linear systems</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-semibold text-slate-900 font-display">{totalCleared} / 15</div>
+                  <div className="text-2xl font-semibold text-slate-900 font-display">{totalCleared} / {MISSIONS.length}</div>
                   <div className="text-xs text-slate-500 mt-0.5">Handcrafted missions cleared</div>
                 </div>
                 <div>
                   <div className="text-2xl font-semibold text-slate-900 font-display inline-flex items-center gap-1.5">
-                    <span>{totalStars} / 45</span>
+                    <span>{totalStars} / {MISSIONS.length * 3}</span>
                     <Star className="w-5 h-5 fill-amber-500 text-amber-600" />
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">Mastery stars earned</div>
@@ -270,6 +337,23 @@ export default function App() {
                   <div className="text-xs text-slate-500 mt-0.5">Saved locally in your browser</div>
                 </div>
               </div>
+            </section>
+
+            {/* Numbers */}
+            <section className="max-w-[1320px] mx-auto px-5 sm:px-8 pt-14">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">Start with Numbers</h2>
+                  <p className="mt-1.5 text-sm sm:text-base text-slate-600">
+                    Seven topics, each with its own game and three levels.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 tabular-nums">
+                  <Star className="w-4 h-4 fill-amber-500 text-amber-600" />
+                  <strong className="font-semibold text-slate-900">{numberStars}</strong> / {maxNumberStars} stars
+                </span>
+              </div>
+              <NumberHub numbers={save.numbers} onStart={handleStartNumberLevel} />
             </section>
 
             {/* Three Realms Showcase */}
@@ -305,7 +389,7 @@ export default function App() {
                       </div>
                       <div className="flex-1 flex flex-col p-6">
                         <div className="text-xs text-slate-500">
-                          {realm.subtitle} · <span className="tabular-nums">{cleared} / 5 cleared</span>
+                          {realm.subtitle} · <span className="tabular-nums">{cleared} / {realmMissions.length} cleared</span>
                         </div>
                         <h3 className="mt-1.5 text-xl font-semibold text-slate-900 tracking-tight">
                           {realm.title}
@@ -337,6 +421,42 @@ export default function App() {
           </div>
         )}
 
+        {route === 'NUMBERS' && (
+          <div className="max-w-[1320px] mx-auto px-5 sm:px-8 py-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 mb-8 border-b border-slate-200">
+              <div>
+                <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">Numbers</h1>
+                <p className="mt-2 text-base text-slate-600 max-w-xl">
+                  Each level is five fresh questions. Get them right first time, without a hint, to earn three stars.
+                </p>
+              </div>
+              <div className="flex items-center gap-5 text-sm text-slate-600 tabular-nums shrink-0">
+                <span className="inline-flex items-center gap-1">
+                  <Star className="w-4 h-4 fill-amber-500 text-amber-600" />
+                  <strong className="font-semibold text-slate-900">{numberStars}</strong> / {maxNumberStars} stars
+                </span>
+                <span><strong className="font-semibold text-slate-900">{save.xp}</strong> XP</span>
+                <span>Streak <strong className="font-semibold text-slate-900">{save.streak}</strong></span>
+              </div>
+            </div>
+            <NumberHub numbers={save.numbers} onStart={handleStartNumberLevel} />
+          </div>
+        )}
+
+        {route === 'NUMBER_PLAY' && numberRound && (
+          <NumberGame
+            key={levelKey(numberRound.topic, numberRound.level)}
+            topicId={numberRound.topic}
+            level={numberRound.level}
+            muted={save.muted}
+            onToggleMute={handleToggleMute}
+            onBack={openNumbers}
+            onSolved={handleNumberSolved}
+            onRoundDone={handleNumberRoundDone}
+            onStartLevel={handleStartNumberLevel}
+          />
+        )}
+
         {route === 'MAP' && (
           <MapView
             save={save}
@@ -347,9 +467,11 @@ export default function App() {
           />
         )}
 
-        {route === 'PLAY' && activeMission && (
-          <MissionView
+        {route === 'PLAY' && activeMission && (isQuadraticMission(activeMission) ? (
+          <QuadraticView
+            key={activeMission.id}
             mission={activeMission}
+            realmTotal={getMissionsByRealm(activeMission.realm).length}
             isEndless={isEndless}
             muted={save.muted}
             onToggleMute={handleToggleMute}
@@ -361,7 +483,22 @@ export default function App() {
             onNextMission={handleNextMission}
             hasNextMission={hasNextMission}
           />
-        )}
+        ) : (
+          <MissionView
+            mission={activeMission}
+            realmTotal={getMissionsByRealm(activeMission.realm).length}
+            isEndless={isEndless}
+            muted={save.muted}
+            onToggleMute={handleToggleMute}
+            onBackToMap={() => {
+              setMapFilter(activeMission.realm);
+              setRoute('MAP');
+            }}
+            onComplete={handleCompleteMission}
+            onNextMission={handleNextMission}
+            hasNextMission={hasNextMission}
+          />
+        ))}
       </main>
 
       {/* Quiet Editorial Footer */}

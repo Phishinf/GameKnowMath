@@ -6,6 +6,7 @@ import type {
   RealmMeta,
   TrigMission,
 } from '../types/game';
+import { QUADRATIC_MISSIONS, generateQuadraticMission } from './quadratics';
 
 export const HERO_IMAGE = '/src/assets/images/hero_vectoria_observatory_1797822624747.jpg';
 
@@ -14,12 +15,12 @@ export const REALMS: RealmMeta[] = [
     id: 'parabola',
     title: 'Parabola Cannon',
     subtitle: 'Quadratic Equations',
-    topic: 'Vertex Form · Roots · Clearance',
+    topic: 'Factorising · Vertex · Formula',
     formulaLatex: 'y = a(x - h)^2 + k',
     image: '/src/assets/images/realm_parabola_cannon_1797822626017.jpg',
     accentHex: '#B45309',
     description:
-      'Calibrate parabolic launch arcs to clear stone viaducts and strike valley target beacons using vertex form.',
+      'Shape launch arcs in vertex form, then factorise, complete the square and use the quadratic formula to predict each shot.',
   },
   {
     id: 'trig',
@@ -45,7 +46,7 @@ export const REALMS: RealmMeta[] = [
   },
 ];
 
-export const MISSIONS: Mission[] = [
+const CANVAS_MISSIONS: Mission[] = [
   // ===================== PARABOLA CANNON (5) =====================
   {
     id: 'p-1',
@@ -103,7 +104,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'p-3',
     realm: 'parabola',
-    index: 3,
+    index: 5,
     title: 'Elevated Beacon',
     difficulty: 'Intermediate',
     brief: 'Hit the cliffside prism mounted at (10, 4) while clearing the central spire at x = 5 (height 5.0 m).',
@@ -129,7 +130,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'p-4',
     realm: 'parabola',
-    index: 4,
+    index: 6,
     title: 'High Ridge Drop',
     difficulty: 'Intermediate',
     brief: 'Fire downward from the limestone terrace at (0, 5) over a 7.2 m arch to reach the basin beacon at (10, 0).',
@@ -143,7 +144,7 @@ export const MISSIONS: Mission[] = [
     initialH: 6,
     initialK: 8.0,
     hintLatex: '5 = a(0 - h)^2 + k,\\quad 0 = a(10 - h)^2 + k',
-    hintText: 'Place the vertex left of center at h = 4 above the arch, lift k to 9.0, and check a = -0.25.',
+    hintText: 'Place the vertex above the arch at h = 4. Substitute both points to get two equations in a and k, then subtract them to find a.',
     targetEquationLatex: 'y = -0.25(x - 4)^2 + 9',
     solutionSteps: [
       { label: 'Set vertex above the arch', latex: 'h = 4,\\quad k = 9' },
@@ -155,7 +156,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'p-5',
     realm: 'parabola',
-    index: 5,
+    index: 9,
     title: 'Twin Arch Blind Shot',
     difficulty: 'Mastery',
     brief: 'Full trajectory preview is disabled! Calculate the exact parabola from (0, 0) through both arches to hit (10, 5).',
@@ -455,6 +456,20 @@ export const MISSIONS: Mission[] = [
   },
 ];
 
+/** Every mission in play order: realm by realm, then by index */
+export const MISSIONS: Mission[] = REALMS.flatMap((realm) =>
+  [...CANVAS_MISSIONS, ...QUADRATIC_MISSIONS]
+    .filter((m) => m.realm === realm.id)
+    .sort((a, b) => a.index - b.index)
+);
+
+/** Stars for a solved mission. Hints and full previews count as assistance. */
+export function missionStars(attempts: number, assisted: boolean): number {
+  return attempts === 1 && !assisted ? 3 : attempts <= 2 ? 2 : 1;
+}
+
+export const STAR_BONUS: Record<number, number> = { 1: 0, 2: 10, 3: 25 };
+
 export function getMissionsByRealm(realm: RealmId): Mission[] {
   return MISSIONS.filter((m) => m.realm === realm);
 }
@@ -469,16 +484,21 @@ export function generateEndlessMission(realm: RealmId, seedIndex: number): Missi
   const stamp = `endless-${realm}-${seedIndex}-${Date.now()}`;
 
   if (realm === 'parabola') {
-    const h = randInt(4, 7);
-    const aChoices = [-0.15, -0.2, -0.25];
-    const a = aChoices[randInt(0, aChoices.length - 1)];
-    const cannonY = randInt(0, 2);
-    const k = Number((cannonY - a * h * h).toFixed(2));
-    const targetX = randInt(9, 13);
-    const adjustedK = Number(Math.min(10, k).toFixed(2));
-    const wallH = Number(Math.max(2.0, adjustedK - 1.8).toFixed(1));
-    const exactTargetY = Number(Math.max(0.2, a * Math.pow(targetX - h, 2) + adjustedK).toFixed(2));
-    const exactCannonY = Number(Math.max(0, a * Math.pow(0 - h, 2) + adjustedK).toFixed(2));
+    // Alternate between solving an equation and shaping a launch arc
+    if (seedIndex % 2 === 1) return generateQuadraticMission(stamp, seedIndex);
+
+    // Re-roll until the arc stays on screen and lands above ground, so the
+    // worked solution always hits the target.
+    let h, a, cannonY, k, targetX, targetY;
+    do {
+      h = randInt(4, 7);
+      a = [-0.15, -0.2, -0.25][randInt(0, 2)];
+      cannonY = randInt(0, 2);
+      k = Number((cannonY - a * h * h).toFixed(2));
+      targetX = randInt(9, 13);
+      targetY = Number((a * (targetX - h) ** 2 + k).toFixed(2));
+    } while (k > 10 || targetY < 0);
+    const wallH = Number(Math.max(2, k - 1.8).toFixed(1));
 
     const mission: ParabolaMission = {
       id: stamp,
@@ -486,23 +506,23 @@ export function generateEndlessMission(realm: RealmId, seedIndex: number): Missi
       index: seedIndex,
       title: `Practice Range #${seedIndex}`,
       difficulty: 'Intermediate',
-      brief: `Strike the target at (${targetX}, ${exactTargetY.toFixed(1)}) from (0, ${exactCannonY.toFixed(1)}) while clearing the ${wallH} m viaduct.`,
+      brief: `Strike the target at (${targetX}, ${targetY}) from (0, ${cannonY}) while clearing the ${wallH} m viaduct.`,
       cannonX: 0,
-      cannonY: exactCannonY,
+      cannonY,
       targetX,
-      targetY: exactTargetY,
+      targetY,
       targetRadius: 0.72,
       obstacles: [{ x: h - 0.4, width: 0.8, height: wallH, label: `${wallH} m` }],
       initialA: -0.1,
       initialH: 5,
       initialK: 4.5,
-      hintLatex: `h = ${h},\\; k = ${adjustedK.toFixed(2)},\\; a = ${a}`,
-      hintText: `Try centering the vertex at h = ${h} above the viaduct and fine-tuning curvature a.`,
-      targetEquationLatex: `y = ${a}(x - ${h})^2 + ${adjustedK.toFixed(2)}`,
+      hintLatex: `${cannonY} = a(0 - ${h})^2 + k,\\quad ${targetY} = a(${targetX} - ${h})^2 + k`,
+      hintText: `Put the vertex above the viaduct at h = ${h}, then subtract the two equations to eliminate k.`,
+      targetEquationLatex: `y = ${a}(x - ${h})^2 + ${k}`,
       solutionSteps: [
-        { label: 'Vertex coordinates', latex: `(h, k) = (${h},\\; ${adjustedK.toFixed(2)})` },
-        { label: 'Opening coefficient', latex: `a = ${a}` },
-        { label: 'Verify target', latex: `y(${targetX}) = ${exactTargetY.toFixed(2)}` },
+        { label: 'Vertex coordinates', latex: `(h, k) = (${h},\\; ${k})` },
+        { label: 'Subtract the two point equations', latex: `${Number((targetY - cannonY).toFixed(2))} = ${(targetX - h) ** 2 - h * h}a \\implies a = ${a}` },
+        { label: 'Verify target', latex: `y(${targetX}) = ${targetY}` },
       ],
       xpReward: 90,
     };

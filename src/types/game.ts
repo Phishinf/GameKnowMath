@@ -105,7 +105,44 @@ export interface InterceptMission {
   xpReward: number;
 }
 
-export type Mission = ParabolaMission | TrigMission | InterceptMission;
+/** x1, x2 are the roots; h, k are the vertex coordinates */
+export type QuadraticFieldId = 'x1' | 'x2' | 'h' | 'k';
+
+export interface QuadraticField {
+  id: QuadraticFieldId;
+  label: string;
+  answer: number;
+  tolerance: number;
+}
+
+/** A hidden flight path that the player works out from its equation */
+export interface QuadraticMission {
+  id: string;
+  realm: 'parabola';
+  index: number;
+  title: string;
+  difficulty: 'Foundations' | 'Intermediate' | 'Mastery';
+  brief: string;
+  promptLatex: string;
+  /** Hidden path in vertex form: y = a(x - h)^2 + k */
+  path: { a: number; h: number; k: number };
+  fields: QuadraticField[];
+  /** Recognised wrong answers and what probably went wrong */
+  mistakes: Array<{ answers: Partial<Record<QuadraticFieldId, number>>; message: string }>;
+  hintLatex: string;
+  hintText: string;
+  solutionSteps: SolutionStep[];
+  xpReward: number;
+}
+
+/** Missions played on the live canvas stages */
+export type CanvasMission = ParabolaMission | TrigMission | InterceptMission;
+
+export type Mission = CanvasMission | QuadraticMission;
+
+export function isQuadraticMission(mission: Mission): mission is QuadraticMission {
+  return 'path' in mission;
+}
 
 export interface MissionProgress {
   stars: number; // 1 to 3
@@ -120,6 +157,8 @@ export interface PlayerSave {
   totalSolved: number;
   muted: boolean;
   missions: Record<string, MissionProgress>;
+  /** Best stars per Number level, keyed by levelKey() */
+  numbers: Record<string, number>;
 }
 
 export interface RealmMeta {

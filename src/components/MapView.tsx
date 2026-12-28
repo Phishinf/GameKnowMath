@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Infinity as InfinityIcon, RotateCcw, Star } from 'lucide-react';
 import type { Mission, PlayerSave, RealmId } from '../types/game';
-import { getMissionsByRealm, REALMS } from '../math/engine';
+import { getMissionsByRealm, MISSIONS, REALMS } from '../math/engine';
 import { MathText } from './MathText';
 
 interface MapViewProps {
@@ -40,18 +40,18 @@ export function MapView({
             Campaign Map
           </h1>
           <p className="mt-2 text-base text-slate-600 max-w-xl">
-            Work through 15 progressive Grade 10 missions across quadratics, trigonometry, and linear systems — or launch endless practice.
+            Work through {MISSIONS.length} progressive Grade 10 missions across quadratics, trigonometry, and linear systems — or launch endless practice.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 tabular-nums shrink-0">
           <span>
-            <strong className="font-semibold text-slate-900">{completedCount}</strong> / 15 cleared
+            <strong className="font-semibold text-slate-900">{completedCount}</strong> / {MISSIONS.length} cleared
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span className="inline-flex items-center gap-1">
             <Star className="w-4 h-4 fill-amber-500 text-amber-600" />
-            <strong className="font-semibold text-slate-900">{totalStars}</strong> / 45 stars
+            <strong className="font-semibold text-slate-900">{totalStars}</strong> / {MISSIONS.length * 3} stars
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span>
@@ -144,7 +144,7 @@ export function MapView({
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-xs text-slate-500">
-                    {realm.subtitle} · <span className="tabular-nums">{realmStars} / 15 stars</span>
+                    {realm.subtitle} · <span className="tabular-nums">{realmStars} / {realmMissions.length * 3} stars</span>
                   </div>
                   <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">{realm.title}</h2>
                   <p className="text-sm text-slate-600 leading-relaxed">{realm.description}</p>
@@ -161,7 +161,7 @@ export function MapView({
                 </div>
               </div>
 
-              {/* 5 Mission Rows */}
+              {/* Mission Rows */}
               <div className="lg:col-span-8 divide-y divide-slate-200 bg-white border border-slate-200 rounded-xl overflow-hidden">
                 {realmMissions.map((m) => {
                   const prog = save.missions[m.id];
@@ -175,7 +175,7 @@ export function MapView({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
-                          <span>0{m.index}</span>
+                          <span>{String(m.index).padStart(2, '0')}</span>
                           <span aria-hidden="true">·</span>
                           <span>{m.difficulty}</span>
                           <span aria-hidden="true">·</span>

@@ -14,15 +14,18 @@ import {
   VolumeX,
   AlertCircle,
 } from 'lucide-react';
-import type { InterceptMission, Mission, ParabolaMission, TrigMission } from '../types/game';
+import type { CanvasMission, InterceptMission, ParabolaMission, TrigMission } from '../types/game';
+import { STAR_BONUS, missionStars } from '../math/engine';
 import { MathText } from './MathText';
+import { NumberField } from './NumberField';
 import { ParabolaStage } from './ParabolaStage';
 import { TrigStage } from './TrigStage';
 import { InterceptStage } from './InterceptStage';
 import { playBeaconSweep, playClick, playLaunch, playMiss, playSuccess } from '../utils/audio';
 
 interface MissionViewProps {
-  mission: Mission;
+  mission: CanvasMission;
+  realmTotal: number;
   isEndless: boolean;
   muted: boolean;
   onToggleMute: () => void;
@@ -34,6 +37,7 @@ interface MissionViewProps {
 
 export function MissionView({
   mission,
+  realmTotal,
   isEndless,
   muted,
   onToggleMute,
@@ -56,7 +60,8 @@ export function MissionView({
   const [pA, setPA] = useState(pMission ? pMission.initialA : -0.2);
   const [pH, setPH] = useState(pMission ? pMission.initialH : 5);
   const [pK, setPK] = useState(pMission ? pMission.initialK : 5);
-  const [showFullPreview, setShowFullPreview] = useState(true);
+  const [showFullPreview, setShowFullPreview] = useState(mission.difficulty === 'Foundations');
+  const [usedPreview, setUsedPreview] = useState(false);
 
   // Trig state
   const tMission = mission.realm === 'trig' ? (mission as TrigMission) : null;
@@ -83,7 +88,9 @@ export function MissionView({
     setLastInterceptHit(null);
     setGuessX(null);
     setGuessY(null);
-    setShowFullPreview(true);
+    // Past Foundations the curve starts hidden, so the shot has to be calculated
+    setShowFullPreview(mission.difficulty === 'Foundations');
+    setUsedPreview(false);
 
     if (mission.realm === 'parabola') {
       setPA(mission.initialA);
@@ -100,14 +107,13 @@ export function MissionView({
   const finishSuccess = useCallback(
     (nextAttempts: number, text: string) => {
       playSuccess(muted);
-      const stars = nextAttempts === 1 && !usedHint ? 3 : nextAttempts <= 2 ? 2 : 1;
-      const bonus = stars === 3 ? 25 : stars === 2 ? 10 : 0;
+      const stars = missionStars(nextAttempts, usedHint || usedPreview);
       setEarnedStars(stars);
       setSolved(true);
       setFeedback({ ok: true, text });
-      onComplete(stars, nextAttempts, mission.xpReward + bonus);
+      onComplete(stars, nextAttempts, mission.xpReward + STAR_BONUS[stars]);
     },
-    [mission.xpReward, muted, onComplete, usedHint]
+    [mission.xpReward, muted, onComplete, usedHint, usedPreview]
   );
 
   const handleStageResult = useCallback(
@@ -282,7 +288,7 @@ export function MissionView({
             <div className="flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap">
               <span>{realmLabel}</span>
               <span aria-hidden="true">·</span>
-              <span>{isEndless ? 'Endless Practice' : `Mission ${mission.index} of 5`}</span>
+              <span>{isEndless ? 'Endless Practice' : `Mission ${mission.index} of ${realmTotal}`}</span>
               <span aria-hidden="true">·</span>
               <span>{mission.difficulty}</span>
             </div>
@@ -422,7 +428,7 @@ export function MissionView({
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1.5">
                     <label htmlFor="slider-a" className="font-medium text-slate-700">Curvature (a)</label>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">{pA.toFixed(2)}</span>
+                    <NumberField label="Curvature a" value={pA} min={-0.6} max={-0.05} disabled={mission.lockA || solved} onChange={(v) => { setPA(v); setFeedback(null); }} />
                   </div>
                   <input
                     id="slider-a"
@@ -444,7 +450,7 @@ export function MissionView({
                     <label htmlFor="slider-h" className="font-medium text-slate-700">
                       Vertex X (h) {mission.lockH ? '· Locked' : ''}
                     </label>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">{pH.toFixed(1)} m</span>
+                    <NumberField label="Vertex h" value={pH} min={1} max={12} disabled={mission.lockH || solved} onChange={(v) => { setPH(v); setFeedback(null); }} />
                   </div>
                   <input
                     id="slider-h"
@@ -464,7 +470,7 @@ export function MissionView({
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1.5">
                     <label htmlFor="slider-k" className="font-medium text-slate-700">Peak Height (k)</label>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">{pK.toFixed(2)} m</span>
+                    <NumberField label="Vertex k" value={pK} min={1} max={10.5} disabled={mission.lockK || solved} onChange={(v) => { setPK(v); setFeedback(null); }} />
                   </div>
                   <input
                     id="slider-k"
@@ -486,12 +492,13 @@ export function MissionView({
                     type="button"
                     onClick={() => {
                       playClick(muted);
+                      if (!showFullPreview && mission.difficulty !== 'Foundations') setUsedPreview(true);
                       setShowFullPreview((v) => !v);
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                   >
                     {showFullPreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showFullPreview ? 'Hide trajectory preview for extra challenge' : 'Show full trajectory preview'}</span>
+                    <span>{showFullPreview ? 'Hide trajectory preview' : mission.difficulty === 'Foundations' || usedPreview ? 'Show trajectory preview' : 'Show trajectory preview (2 stars at most)'}</span>
                   </button>
                 )}
               </>
