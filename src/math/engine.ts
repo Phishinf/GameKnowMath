@@ -4,26 +4,74 @@ import type {
   ParabolaMission,
   RealmId,
   RealmMeta,
+  StageMeta,
   TrigMission,
 } from '../types/game';
+import { CHALLENGES, generateChallenge } from './challenges';
 import { QUADRATIC_MISSIONS, generateQuadraticMission } from './quadratics';
 
 export const HERO_IMAGE = '/src/assets/images/hero_vectoria_observatory_1797822624747.jpg';
 
+export const STAGES: StageMeta[] = [
+  {
+    number: 1,
+    title: 'Equations and Lines',
+    description: 'Solve for x, then see what those equations look like as straight lines.',
+  },
+  {
+    number: 2,
+    title: 'Right Triangles',
+    description: 'Find missing sides with Pythagoras, then bring in angles with SOH CAH TOA.',
+  },
+  {
+    number: 3,
+    title: 'Curves and Chance',
+    description: 'Take on quadratics from every angle, then test your predictions with probability.',
+  },
+];
+
 export const REALMS: RealmMeta[] = [
   {
-    id: 'parabola',
-    title: 'Parabola Cannon',
-    subtitle: 'Quadratic Equations',
-    topic: 'Factorising · Vertex · Formula',
-    formulaLatex: 'y = a(x - h)^2 + k',
-    image: '/src/assets/images/realm_parabola_cannon_1797822626017.jpg',
-    accentHex: '#B45309',
+    id: 'balance',
+    stage: 1,
+    shortName: 'Equations',
+    title: 'Balance Scale',
+    subtitle: 'Linear Equations',
+    topic: 'Inverse Operations · Brackets',
+    formulaLatex: 'ax + b = cx + d',
+    accentHex: '#6D28D9',
     description:
-      'Shape launch arcs in vertex form, then factorise, complete the square and use the quadratic formula to predict each shot.',
+      'Do the same thing to both pans until x stands alone. Fewer moves earn more stars.',
+  },
+  {
+    id: 'intercept',
+    stage: 1,
+    shortName: 'Straight Lines',
+    title: 'Intercept Grid',
+    subtitle: 'Straight Lines',
+    topic: 'y = mx + c · Crossing Points',
+    formulaLatex: 'm_1 x + b_1 = m_2 x + b_2',
+    image: '/src/assets/images/realm_intercept_grid_1797822628424.jpg',
+    accentHex: '#047857',
+    description:
+      'Route dual signal vectors across mountain relays and pinpoint exact intersections of simultaneous equations.',
+  },
+  {
+    id: 'pythagoras',
+    stage: 2,
+    shortName: 'Pythagoras',
+    title: 'Rescue Ladder',
+    subtitle: 'Pythagoras',
+    topic: 'Hypotenuse · Missing Leg · 3D',
+    formulaLatex: 'a^2 + b^2 = c^2',
+    accentHex: '#BE123C',
+    description:
+      'Work out the exact length you need, then see whether your ladder, path or cable really reaches.',
   },
   {
     id: 'trig',
+    stage: 2,
+    shortName: 'SOH CAH TOA',
     title: 'Trig Beacon',
     subtitle: 'Right-Triangle Trigonometry',
     topic: 'Sine · Cosine · Tangent Ratios',
@@ -34,15 +82,29 @@ export const REALMS: RealmMeta[] = [
       'Aim coastal lighthouse beams and lock prism relays by solving missing angles, heights, and sight distances.',
   },
   {
-    id: 'intercept',
-    title: 'Intercept Grid',
-    subtitle: 'Linear Systems',
-    topic: 'Slope-Intercept · Elimination',
-    formulaLatex: 'm_1 x + b_1 = m_2 x + b_2',
-    image: '/src/assets/images/realm_intercept_grid_1797822628424.jpg',
-    accentHex: '#047857',
+    id: 'parabola',
+    stage: 3,
+    shortName: 'Quadratics',
+    title: 'Parabola Cannon',
+    subtitle: 'Quadratic Equations',
+    topic: 'Factorising · Vertex · Formula',
+    formulaLatex: 'y = a(x - h)^2 + k',
+    image: '/src/assets/images/realm_parabola_cannon_1797822626017.jpg',
+    accentHex: '#B45309',
     description:
-      'Route dual signal vectors across mountain relays and pinpoint exact intersections of simultaneous equations.',
+      'Shape launch arcs in vertex form, then factorise, complete the square and use the quadratic formula to predict where a shot lands.',
+  },
+  {
+    id: 'chance',
+    stage: 3,
+    shortName: 'Probability',
+    title: 'Marble Lab',
+    subtitle: 'Probability',
+    topic: 'Single Draws · Tree Diagrams',
+    formulaLatex: 'P(A) = \\frac{\\text{favourable}}{\\text{total}}',
+    accentHex: '#0F766E',
+    description:
+      'Predict the chance of a draw as a fraction, then run 500 experiments to test your prediction.',
   },
 ];
 
@@ -456,9 +518,9 @@ const CANVAS_MISSIONS: Mission[] = [
   },
 ];
 
-/** Every mission in play order: realm by realm, then by index */
+/** Every mission in play order: stage by stage, then by index within each realm */
 export const MISSIONS: Mission[] = REALMS.flatMap((realm) =>
-  [...CANVAS_MISSIONS, ...QUADRATIC_MISSIONS]
+  [...CANVAS_MISSIONS, ...QUADRATIC_MISSIONS, ...CHALLENGES]
     .filter((m) => m.realm === realm.id)
     .sort((a, b) => a.index - b.index)
 );
@@ -482,6 +544,10 @@ function randInt(min: number, max: number): number {
 /** Endless procedural challenge generators */
 export function generateEndlessMission(realm: RealmId, seedIndex: number): Mission {
   const stamp = `endless-${realm}-${seedIndex}-${Date.now()}`;
+
+  if (realm === 'balance' || realm === 'pythagoras' || realm === 'chance') {
+    return generateChallenge(realm, stamp, seedIndex);
+  }
 
   if (realm === 'parabola') {
     // Alternate between solving an equation and shaping a launch arc

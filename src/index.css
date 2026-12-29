@@ -93,3 +93,16 @@ input[type="range"].draft-slider:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The balance beam rocks once after a move, then comes back to level */
+@keyframes scale-settle {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-2deg); }
+  55% { transform: rotate(1.2deg); }
+  80% { transform: rotate(-0.5deg); }
+  100% { transform: rotate(0deg); }
+}
+.scale-settle {
+  transform-origin: 390px 130px;
+  animation: scale-settle 700ms ease-out;
+}

@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import { ArrowRight, Star } from 'lucide-react';
-import { HERO_IMAGE, MISSIONS, REALMS, generateEndlessMission, getMissionsByRealm } from './math/engine';
-import { isQuadraticMission } from './types/game';
+import { HERO_IMAGE, MISSIONS, REALMS, STAGES, generateEndlessMission, getMissionsByRealm } from './math/engine';
+import { isChallenge, isQuadraticMission } from './types/game';
 import type { Mission, PlayerSave, RealmId } from './types/game';
 import { loadSave, persistSave, resetSave } from './utils/storage';
 import { playClick } from './utils/audio';
 import { MapView } from './components/MapView';
+import { ChallengeView } from './components/ChallengeView';
 import { MissionView } from './components/MissionView';
+import { RealmCover } from './components/RealmCover';
 import { QuadraticView } from './components/QuadraticView';
 import { MathText } from './components/MathText';
 import { NumberHub } from './components/NumberHub';
@@ -202,42 +204,21 @@ export default function App() {
             >
               Numbers
             </button>
-            <button
-              onClick={() => {
-                playClick(save.muted);
-                setMapFilter('parabola');
-                setRoute('MAP');
-              }}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                route === 'MAP' && mapFilter === 'parabola' ? 'text-slate-900' : ''
-              }`}
-            >
-              Quadratics
-            </button>
-            <button
-              onClick={() => {
-                playClick(save.muted);
-                setMapFilter('trig');
-                setRoute('MAP');
-              }}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                route === 'MAP' && mapFilter === 'trig' ? 'text-slate-900' : ''
-              }`}
-            >
-              Trigonometry
-            </button>
-            <button
-              onClick={() => {
-                playClick(save.muted);
-                setMapFilter('intercept');
-                setRoute('MAP');
-              }}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                route === 'MAP' && mapFilter === 'intercept' ? 'text-slate-900' : ''
-              }`}
-            >
-              Linear Systems
-            </button>
+            {REALMS.map((realm) => (
+              <button
+                key={realm.id}
+                onClick={() => {
+                  playClick(save.muted);
+                  setMapFilter(realm.id);
+                  setRoute('MAP');
+                }}
+                className={`hidden xl:block hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  route === 'MAP' && mapFilter === realm.id ? 'text-slate-900' : ''
+                }`}
+              >
+                {realm.shortName}
+              </button>
+            ))}
           </nav>
 
           {/* Zone 3: Single primary action */}
@@ -269,7 +250,7 @@ export default function App() {
                     Bend curves, lock angles, and solve the grid.
                   </h1>
                   <p className="mt-5 text-base leading-relaxed text-slate-600 max-w-md">
-                    Build your number skills with seven quick games, then take them into graph missions on quadratics, trigonometry and linear systems.
+                    Build your number skills with seven quick games, then take them through three stages, from simple equations to quadratics and probability.
                   </p>
                   <div className="mt-8 flex flex-wrap items-center gap-4">
                     <button
@@ -318,8 +299,8 @@ export default function App() {
             <section className="bg-white border-b border-slate-200/80">
               <div className="max-w-[1320px] mx-auto px-5 sm:px-8 py-6 grid grid-cols-2 md:grid-cols-4 gap-6 tabular-nums">
                 <div>
-                  <div className="text-2xl font-semibold text-slate-900 font-display">3 Realms</div>
-                  <div className="text-xs text-slate-500 mt-0.5">Quadratics, trig, linear systems</div>
+                  <div className="text-2xl font-semibold text-slate-900 font-display">{STAGES.length} Stages</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{REALMS.length} topics, from equations to probability</div>
                 </div>
                 <div>
                   <div className="text-2xl font-semibold text-slate-900 font-display">{totalCleared} / {MISSIONS.length}</div>
@@ -356,66 +337,71 @@ export default function App() {
               <NumberHub numbers={save.numbers} onStart={handleStartNumberLevel} />
             </section>
 
-            {/* Three Realms Showcase */}
+            {/* Stages Showcase */}
             <section className="max-w-[1320px] mx-auto px-5 sm:px-8 py-14">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
                 <div>
                   <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
-                    Three interactive math realms
+                    Three stages, six topics
                   </h2>
                   <p className="mt-1.5 text-sm sm:text-base text-slate-600">
-                    Every concept pairs a live coordinate canvas with precision controls and KaTeX algebra.
+                    Work through them in order, or jump straight to the topic you need.
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-                {REALMS.map((realm) => {
-                  const realmMissions = getMissionsByRealm(realm.id);
-                  const cleared = realmMissions.filter((m) => Boolean(save.missions[m.id])).length;
+              <div className="space-y-12">
+                {STAGES.map((stage) => (
+                  <div key={stage.number}>
+                    <h3 className="text-xl font-semibold tracking-tight text-slate-900">
+                      Stage {stage.number}: {stage.title}
+                    </h3>
+                    <p className="mt-1 mb-5 text-sm text-slate-600">{stage.description}</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                      {REALMS.filter((realm) => realm.stage === stage.number).map((realm) => {
+                        const realmMissions = getMissionsByRealm(realm.id);
+                        const cleared = realmMissions.filter((m) => Boolean(save.missions[m.id])).length;
 
-                  return (
-                    <article
-                      key={realm.id}
-                      className="flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden group"
-                    >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-slate-200 border-b border-slate-200">
-                        <img
-                          src={realm.image}
-                          alt={`${realm.title} — ${realm.subtitle}`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      </div>
-                      <div className="flex-1 flex flex-col p-6">
-                        <div className="text-xs text-slate-500">
-                          {realm.subtitle} · <span className="tabular-nums">{cleared} / {realmMissions.length} cleared</span>
-                        </div>
-                        <h3 className="mt-1.5 text-xl font-semibold text-slate-900 tracking-tight">
-                          {realm.title}
-                        </h3>
-                        <p className="mt-2 text-sm text-slate-600 leading-relaxed flex-1">
-                          {realm.description}
-                        </p>
-                        <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                          <MathText latex={realm.formulaLatex} className="text-sm text-slate-900" />
-                          <button
-                            onClick={() => {
-                              playClick(save.muted);
-                              setMapFilter(realm.id);
-                              setRoute('MAP');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 hover:text-amber-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        return (
+                          <article
+                            key={realm.id}
+                            className="flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden group"
                           >
-                            <span>Open realm</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                            <div className="aspect-[16/9] w-full overflow-hidden bg-slate-200 border-b border-slate-200">
+                              <RealmCover realm={realm} className="transition-transform duration-300 group-hover:scale-[1.03]" />
+                            </div>
+                            <div className="flex-1 flex flex-col p-6">
+                              <div className="text-xs text-slate-500">
+                                {realm.subtitle} · <span className="tabular-nums">{cleared} / {realmMissions.length} cleared</span>
+                              </div>
+                              <h4 className="mt-1.5 text-xl font-semibold text-slate-900 tracking-tight">
+                                {realm.title}
+                              </h4>
+                              <p className="mt-2 text-sm text-slate-600 leading-relaxed flex-1">
+                                {realm.description}
+                              </p>
+                              <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                                <MathText latex={realm.formulaLatex} className="text-sm text-slate-900" />
+                                <button
+                                  onClick={() => {
+                                    playClick(save.muted);
+                                    setMapFilter(realm.id);
+                                    setRoute('MAP');
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 hover:text-amber-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                  <span>Open realm</span>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
           </div>
@@ -483,6 +469,22 @@ export default function App() {
             onNextMission={handleNextMission}
             hasNextMission={hasNextMission}
           />
+        ) : isChallenge(activeMission) ? (
+          <ChallengeView
+            key={activeMission.id}
+            mission={activeMission}
+            realmTotal={getMissionsByRealm(activeMission.realm).length}
+            isEndless={isEndless}
+            muted={save.muted}
+            onToggleMute={handleToggleMute}
+            onBackToMap={() => {
+              setMapFilter(activeMission.realm);
+              setRoute('MAP');
+            }}
+            onComplete={handleCompleteMission}
+            onNextMission={handleNextMission}
+            hasNextMission={hasNextMission}
+          />
         ) : (
           <MissionView
             mission={activeMission}
@@ -505,7 +507,7 @@ export default function App() {
       <footer className="mt-auto border-t border-slate-200 bg-white">
         <div className="max-w-[1320px] mx-auto px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <span>Vectoria · Grade 10 Mathematics Adventure</span>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <button
               onClick={() => {
                 setMapFilter('all');
@@ -516,24 +518,15 @@ export default function App() {
             >
               Campaign Map
             </button>
-            <button
-              onClick={() => handleStartEndless('parabola')}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              Practice Quadratics
-            </button>
-            <button
-              onClick={() => handleStartEndless('trig')}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              Practice Trig
-            </button>
-            <button
-              onClick={() => handleStartEndless('intercept')}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              Practice Systems
-            </button>
+            {REALMS.map((realm) => (
+              <button
+                key={realm.id}
+                onClick={() => handleStartEndless(realm.id)}
+                className="hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                Practice {realm.shortName}
+              </button>
+            ))}
           </div>
         </div>
       </footer>

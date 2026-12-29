@@ -1,4 +1,4 @@
-export type RealmId = 'parabola' | 'trig' | 'intercept';
+export type RealmId = 'balance' | 'intercept' | 'pythagoras' | 'trig' | 'parabola' | 'chance';
 
 export type GameScreen = 'TITLE' | 'MAP' | 'PLAYING' | 'COMPLETE';
 
@@ -138,10 +138,86 @@ export interface QuadraticMission {
 /** Missions played on the live canvas stages */
 export type CanvasMission = ParabolaMission | TrigMission | InterceptMission;
 
-export type Mission = CanvasMission | QuadraticMission;
+export type Mission = CanvasMission | QuadraticMission | ChallengeMission;
 
 export function isQuadraticMission(mission: Mission): mission is QuadraticMission {
   return 'path' in mission;
+}
+
+export function isChallenge(mission: Mission): mission is ChallengeMission {
+  return 'visual' in mission;
+}
+
+/** Exact fraction, always stored in lowest terms with d > 0 */
+export interface Frac {
+  n: number;
+  d: number;
+}
+
+/** One side of a linear equation: (x coefficient)x + c */
+export interface LinearSide {
+  x: Frac;
+  c: Frac;
+}
+
+export interface BalanceVisual {
+  type: 'balance';
+  left: LinearSide;
+  right: LinearSide;
+  /** Fewest moves needed to isolate x */
+  par: number;
+}
+
+/** Right triangle: legs a (horizontal) and b (vertical), hypotenuse c */
+export interface TriangleVisual {
+  type: 'triangle';
+  a: number;
+  b: number;
+  c: number;
+  labels: { a: string; b: string; c: string };
+}
+
+export type MarbleColor = 'red' | 'blue' | 'gold';
+
+export interface BagVisual {
+  type: 'bag';
+  counts: Partial<Record<MarbleColor, number>>;
+  event: { kind: 'one' | 'not' | 'both' | 'atLeastOne'; color: MarbleColor };
+  /** Only relevant for the two-draw events */
+  replacement: boolean;
+}
+
+export type ChallengeVisual = BalanceVisual | TriangleVisual | BagVisual;
+
+/** For triangles: a, b, c. For bags: p. */
+export type FieldId = 'a' | 'b' | 'c' | 'p';
+
+export interface AnswerField {
+  id: FieldId;
+  label: string;
+  answer: number;
+  tolerance: number;
+  placeholder?: string;
+}
+
+/** Balance, Pythagoras and probability missions */
+export interface ChallengeMission {
+  id: string;
+  realm: 'balance' | 'pythagoras' | 'chance';
+  index: number;
+  title: string;
+  difficulty: 'Foundations' | 'Intermediate' | 'Mastery';
+  brief: string;
+  promptLatex: string;
+  visual: ChallengeVisual;
+  /** Empty for balance missions, which are solved by applying moves */
+  fields: AnswerField[];
+  /** Recognised wrong answers and what probably went wrong */
+  mistakes?: Array<{ answers: Partial<Record<FieldId, number>>; message: string }>;
+  hintLatex: string;
+  hintText: string;
+  solutionSteps: SolutionStep[];
+  xpReward: number;
 }
 
 export interface MissionProgress {
@@ -161,13 +237,23 @@ export interface PlayerSave {
   numbers: Record<string, number>;
 }
 
+export interface StageMeta {
+  number: 1 | 2 | 3;
+  title: string;
+  description: string;
+}
+
 export interface RealmMeta {
   id: RealmId;
+  stage: StageMeta['number'];
+  /** Short topic name for navigation */
+  shortName: string;
   title: string;
   subtitle: string;
   topic: string;
   formulaLatex: string;
-  image: string;
+  /** Omitted for realms that use drawn cover art */
+  image?: string;
   accentHex: string;
   description: string;
 }

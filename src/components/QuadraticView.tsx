@@ -1,24 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, HelpCircle, Star, Target, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Target } from 'lucide-react';
 import type { QuadraticMission } from '../types/game';
 import { STAR_BONUS, missionStars } from '../math/engine';
 import { explainMiss, orderRoots, parseAnswer } from '../math/quadratics';
 import type { QuadraticValues } from '../math/quadratics';
 import { playClick, playLaunch, playMiss, playSuccess } from '../utils/audio';
 import { MathText } from './MathText';
+import { FeedbackNote, Hint, MissionHeader, SolvedPanel } from './MissionParts';
+import type { MissionScreenProps } from './MissionParts';
 import { QuadraticStage } from './QuadraticStage';
 
-interface QuadraticViewProps {
+interface QuadraticViewProps extends MissionScreenProps {
   mission: QuadraticMission;
-  realmTotal: number;
-  isEndless: boolean;
-  muted: boolean;
-  onToggleMute: () => void;
-  onBackToMap: () => void;
-  onComplete: (stars: number, attempts: number, xpEarned: number) => void;
-  onNextMission: () => void;
-  hasNextMission: boolean;
 }
 
 /** Solve-the-equation missions. Mount with key={mission.id} so state resets between missions. */
@@ -79,38 +73,15 @@ export function QuadraticView({
 
   return (
     <div className="max-w-[1320px] mx-auto px-5 sm:px-8 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200">
-        <div className="flex items-center gap-4 min-w-0">
-          <button
-            onClick={() => {
-              playClick(muted);
-              onBackToMap();
-            }}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Map
-          </button>
-          <span className="text-slate-300" aria-hidden="true">/</span>
-          <div className="min-w-0">
-            <div className="text-xs text-slate-500">
-              Parabola Cannon · {isEndless ? 'Endless Practice' : `Mission ${mission.index} of ${realmTotal}`} · {mission.difficulty}
-            </div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{mission.title}</h1>
-          </div>
-        </div>
-        <div className="flex items-center gap-5 shrink-0 text-sm text-slate-600 tabular-nums">
-          <span>Attempts: <strong className="font-semibold text-slate-900">{attempts}</strong></span>
-          <span>Reward: <strong className="font-semibold text-slate-900">{mission.xpReward} XP</strong></span>
-          <button
-            onClick={onToggleMute}
-            aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-            className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
+      <MissionHeader
+        mission={mission}
+        counter={{ label: 'Attempts', value: attempts }}
+        realmTotal={realmTotal}
+        isEndless={isEndless}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToMap={onBackToMap}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-start">
         <div className="lg:col-span-8">
@@ -145,37 +116,8 @@ export function QuadraticView({
           </div>
 
           <div aria-live="polite" className="empty:hidden">
-            {message && (
-              <div
-                className={`rounded-lg px-3.5 py-3 text-sm leading-relaxed border flex items-start gap-2.5 ${
-                  status === 'wrong' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-slate-50 border-slate-200 text-slate-800'
-                }`}
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <p>{message}</p>
-              </div>
-            )}
-            {solved && (
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-emerald-800">Path solved</span>
-                  <span className="flex gap-1" role="img" aria-label={`Earned ${stars} out of 3 stars`}>
-                    {[1, 2, 3].map((s) => (
-                      <Star key={s} className={`w-5 h-5 ${s <= stars ? 'fill-amber-500 text-amber-600' : 'text-slate-300'}`} />
-                    ))}
-                  </span>
-                </div>
-                <ol className="space-y-2.5 border-t border-slate-200/80 pt-3">
-                  {mission.solutionSteps.map((step, i) => (
-                    <li key={i} className="text-xs text-slate-600">
-                      <div className="mb-0.5">{i + 1}. {step.label}</div>
-                      <div className="text-slate-900 overflow-x-auto overflow-y-hidden"><MathText latex={step.latex} /></div>
-                      {step.note && <p className="mt-0.5">{step.note}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
+            {message && <FeedbackNote message={message} wrong={status === 'wrong'} />}
+            {solved && <SolvedPanel title="Path solved" stars={stars} steps={mission.solutionSteps} />}
           </div>
 
           {solved ? (
@@ -200,25 +142,15 @@ export function QuadraticView({
                 <Target className="w-4 h-4" />
                 Launch
               </button>
-              <button
-                type="button"
-                aria-expanded={hintOpen}
-                onClick={() => {
+              <Hint
+                mission={mission}
+                open={hintOpen}
+                onToggle={() => {
                   playClick(muted);
                   setUsedHint(true);
                   setHintOpen((v) => !v);
                 }}
-                className="self-start inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                {hintOpen ? 'Hide hint' : 'Show hint'}
-              </button>
-              {hintOpen && (
-                <div className="rounded-lg bg-amber-50/70 border border-amber-200/80 px-3.5 py-2.5 text-xs text-slate-700 space-y-1.5">
-                  <div className="overflow-x-auto overflow-y-hidden text-slate-900"><MathText latex={mission.hintLatex} /></div>
-                  <p>{mission.hintText}</p>
-                </div>
-              )}
+              />
             </>
           )}
         </form>
